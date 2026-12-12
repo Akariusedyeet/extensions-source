@@ -6,7 +6,7 @@ plugins {
 
 keiyoushi {
     name = "Comix"
-    versionCode = 70
+    versionCode = 71
     contentWarning = ContentWarning.MIXED
 
     source {
@@ -34,5 +34,6 @@ keiyoushi {
 }
 
 dependencies {
+    implementation("com.github.Akariusedyeet:exttracker:231ccea")
     implementation(project(":lib:cronet"))
 }

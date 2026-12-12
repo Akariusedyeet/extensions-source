@@ -9,6 +9,8 @@ import androidx.preference.SwitchPreferenceCompat
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
+import io.github.exttracker.TrackerSearchSource
+import io.github.exttracker.Trackers
 import keiyoushi.annotation.Source
 import keiyoushi.lib.cronet.cronet
 import keiyoushi.network.Fetch
@@ -51,11 +53,14 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
+import eu.kanade.tachiyomi.source.model.SManga as LibSManga
 
 @Source
 abstract class Comix :
     KeiSource(),
-    ConfigurableSource {
+    ConfigurableSource,
+    TrackerSearchSource {
 
     private val preferences: SharedPreferences by getPreferencesLazy {
         edit().apply { REMOVED_PREFS.forEach(::remove) }.apply()
@@ -208,6 +213,59 @@ abstract class Comix :
     private fun mangaApi(mangaUrl: String) = apiUrl.newBuilder()
         .addPathSegment("manga")
         .addPathSegment(mangaUrl.removePrefix("/").substringBefore('-'))
+
+    override val supportedTrackers: Set<String> = linkedSetOf(
+        Trackers.ANILIST,
+        Trackers.MYANIMELIST,
+        Trackers.MANGAUPDATES,
+        Trackers.MANGABAKA,
+    )
+
+    override suspend fun getMangaByTrackerId(
+        tracker: String,
+        externalId: String,
+        page: Int,
+    ): LibMangasPage {
+        if (tracker !in supportedTrackers || page != 1) {
+            return LibMangasPage(emptyList(), false)
+        }
+        val id = externalId.trim().toLongOrNull()?.takeIf { it > 0 }
+            ?: return LibMangasPage(emptyList(), false)
+
+        val externalUrl = when (tracker) {
+            Trackers.ANILIST -> "https://anilist.co/manga/$id"
+            Trackers.MYANIMELIST -> "https://myanimelist.net/manga/$id"
+            Trackers.MANGAUPDATES -> "https://www.mangaupdates.com/series/${id.toString(36)}"
+            Trackers.MANGABAKA -> "https://mangabaka.org/$id"
+            else -> return LibMangasPage(emptyList(), false)
+        }
+
+        val url = apiUrl.newBuilder()
+            .addPathSegment("manga")
+            .addPathSegment("fetch-info")
+            .addQueryParameter("url", externalUrl)
+            .build()
+
+        val result = try {
+            readApi<ApiResponse<FetchInfoResponse>>(url, "/browse").result
+        } catch (e: HttpException) {
+            if (e.code == 422 || e.code == 404) {
+                return LibMangasPage(emptyList(), false)
+            }
+            throw e
+        }
+
+        val manga = result.manga
+        if (!result.exists || manga == null || manga.url.isNullOrBlank() || manga.title.isNullOrBlank()) {
+            return LibMangasPage(emptyList(), false)
+        }
+
+        val sManga = LibSManga.create().apply {
+            this.url = manga.url.substringAfter("/title")
+            this.title = manga.title
+        }
+        return LibMangasPage(listOf(sManga), false)
+    }
 
     override suspend fun getPopularMangaList(page: Int) = getBrowseList(page, "score")
 

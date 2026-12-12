@@ -252,3 +252,15 @@ class WafVerifyRequest(
 
 @Serializable
 class WafVerifyResponse(val success: Boolean)
+
+@Serializable
+class FetchInfoResponse(
+    val exists: Boolean = false,
+    val manga: FetchInfoManga? = null,
+)
+
+@Serializable
+class FetchInfoManga(
+    val title: String? = null,
+    val url: String? = null,
+)

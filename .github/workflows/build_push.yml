@@ -168,7 +168,7 @@ jobs:
 
       - name: Upload APKs (${{ matrix.chunk.number }})
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: "github.repository == 'keiyoushi/extensions-source'"
+        if: "github.repository == 'Akariusedyeet/extensions-source'"
         with:
           name: "individual-apks-${{ matrix.chunk.number }}"
           path: |
@@ -181,21 +181,13 @@ jobs:
         if: always()
         run: rm signingkey.jks
 
-  mirror:
-    name: Mirror Sync
-    needs: build-extensions
-    if: ${{ !cancelled() }}
-    uses: $/.github/workflows/codeberg_mirror.yml
-    secrets:
-      CODEBERG_SSH: ${{ secrets.CODEBERG_SSH }}
-
   publish:
     name: Publish extension repo
     needs: [prepare, build-extensions]
     # Run whenever there's anything to publish, new/changed builds OR only deletions
     if: >-
       always() &&
-      github.repository == 'keiyoushi/extensions-source' &&
+      github.repository == 'Akariusedyeet/extensions-source' &&
       needs.prepare.result == 'success' &&
       needs.build-extensions.result != 'failure' &&
       needs.build-extensions.result != 'cancelled' &&
@@ -219,7 +211,7 @@ jobs:
       - name: Checkout repo branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: keiyoushi/extensions
+          repository: Akariusedyeet/extensions
           token: ${{ secrets.BOT_PAT }}
           ref: repo
           path: repo
@@ -241,8 +233,8 @@ jobs:
             git add .
             git commit -m "Update extensions repo"
             git push
-            curl https://purge.jsdelivr.net/gh/keiyoushi/extensions@repo/index.json
-            curl https://purge.jsdelivr.net/gh/keiyoushi/extensions@repo/index.pb
+            curl https://purge.jsdelivr.net/gh/Akariusedyeet/extensions@repo/index.json
+            curl https://purge.jsdelivr.net/gh/Akariusedyeet/extensions@repo/index.pb
           else
             echo "No changes to commit"
           fi
